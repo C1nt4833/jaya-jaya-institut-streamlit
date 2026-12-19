@@ -1,4 +1,4 @@
-# Proyek Akhir: Menyelesaikan Permasalahan Perusahaan Edutech
+<img width="978" height="203" alt="image" src="https://github.com/user-attachments/assets/b18b3e48-c6a1-4d67-88b6-58ffb6c176fd" /># Proyek Akhir: Menyelesaikan Permasalahan Perusahaan Edutech
 
 ## Jaya Jaya Institut — Analisis dan Prediksi Status Mahasiswa
 
@@ -160,7 +160,7 @@ Prototype menggunakan model Logistic Regression untuk mengklasifikasikan dua sta
 
 Enrolled bukan kelas keluaran model. Data Enrolled yang belum memiliki status akhir dapat digunakan sebagai kandidat untuk proses scoring, tetapi hasilnya belum dapat diverifikasi sampai status akhirnya diketahui.
 
-**Aplikasi online:** [Jaya Jaya Institut — Streamlit Community Cloud](https://jaya-jaya-institut-app-n2zjb5bv6j72phtsvx4kapp.streamlit.app/)
+**Aplikasi online:** [Jaya Jaya Institut — Streamlit Community Cloud](https://jaya-jaya-institut-app-y5wpfy4ygksrcnbra6z6g5.streamlit.app/)
 
 Aplikasi menyediakan dua mode:
 
