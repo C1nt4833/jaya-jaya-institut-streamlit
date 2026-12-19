@@ -1,5 +1,14 @@
 {
   "target": "Status",
+  "target_mapping": {
+    "Graduate": 0,
+    "Dropout": 1
+  },
+  "class_names": {
+    "0": "Graduate",
+    "1": "Dropout"
+  },
+  "positive_class": 1,
   "feature_columns": [
     "Marital_status",
     "Application_mode",
@@ -98,7 +107,6 @@
       17,
       18,
       26,
-      27,
       39,
       42,
       43,
@@ -140,7 +148,6 @@
       9,
       10,
       12,
-      14,
       15,
       19,
       38,
@@ -157,19 +164,16 @@
       13,
       14,
       17,
-      21,
       22,
       24,
       25,
       26,
-      32,
       41,
       62,
       100,
       101,
       103,
       105,
-      108,
       109
     ],
     "Mothers_qualification": [
@@ -184,9 +188,7 @@
       11,
       12,
       14,
-      18,
       19,
-      22,
       26,
       27,
       29,
@@ -216,9 +218,7 @@
       12,
       13,
       14,
-      18,
       19,
-      20,
       22,
       25,
       26,
@@ -226,7 +226,6 @@
       29,
       30,
       31,
-      33,
       34,
       35,
       36,
@@ -253,10 +252,8 @@
       10,
       90,
       99,
-      122,
       123,
       125,
-      131,
       132,
       134,
       141,
@@ -266,7 +263,6 @@
       152,
       153,
       171,
-      173,
       175,
       191,
       192,
@@ -287,27 +283,21 @@
       10,
       90,
       99,
-      101,
       102,
       103,
       112,
       114,
-      121,
       122,
       123,
       124,
       131,
-      132,
-      134,
       135,
       141,
       143,
       144,
       151,
-      152,
       153,
       154,
-      161,
       163,
       171,
       172,
@@ -318,8 +308,7 @@
       183,
       192,
       193,
-      194,
-      195
+      194
     ],
     "Displaced": [
       0,
@@ -352,8 +341,8 @@
   },
   "numeric_metadata": {
     "Application_order": {
-      "min": 0.0,
-      "max": 9.0,
+      "min": 1.0,
+      "max": 6.0,
       "median": 1.0,
       "is_integer": true
     },
@@ -366,12 +355,12 @@
     "Admission_grade": {
       "min": 95.0,
       "max": 190.0,
-      "median": 126.1,
+      "median": 126.5,
       "is_integer": false
     },
     "Age_at_enrollment": {
       "min": 17.0,
-      "max": 70.0,
+      "max": 62.0,
       "median": 20.0,
       "is_integer": true
     },
@@ -402,7 +391,7 @@
     "Curricular_units_1st_sem_grade": {
       "min": 0.0,
       "max": 18.875,
-      "median": 12.285714285714286,
+      "median": 12.4,
       "is_integer": false
     },
     "Curricular_units_1st_sem_without_evaluations": {
@@ -438,7 +427,7 @@
     "Curricular_units_2nd_sem_grade": {
       "min": 0.0,
       "max": 18.571428571428573,
-      "median": 12.2,
+      "median": 12.333333333333334,
       "is_integer": false
     },
     "Curricular_units_2nd_sem_without_evaluations": {
@@ -466,32 +455,12 @@
       "is_integer": false
     }
   },
-  "classes": [
-    "Dropout",
-    "Enrolled",
-    "Graduate"
-  ],
   "best_model_name": "Logistic Regression",
   "random_state": 42,
   "sklearn_version": "1.8.0",
-  "prediction_timing": "After the second semester information is available",
-  "course_labels": {
-    "33": "Biofuel Production Technologies",
-    "171": "Animation and Multimedia Design",
-    "8014": "Social Service (evening attendance)",
-    "9003": "Agronomy",
-    "9070": "Communication Design",
-    "9085": "Veterinary Nursing",
-    "9119": "Informatics Engineering",
-    "9130": "Equinculture",
-    "9147": "Management",
-    "9238": "Social Service",
-    "9254": "Tourism",
-    "9500": "Nursing",
-    "9556": "Oral Hygiene",
-    "9670": "Advertising and Marketing Management",
-    "9773": "Journalism and Communication",
-    "9853": "Basic Education",
-    "9991": "Management (evening attendance)"
-  }
+  "python_version": "3.13.5",
+  "training_rows": 3630,
+  "enrolled_rows_excluded_from_training": 794,
+  "prediction_timing": "After information through semester 2 is available",
+  "note": "Enrolled rows are unlabeled for final outcome and must not be used to evaluate this binary model."
 }

@@ -5,205 +5,210 @@ import pandas as pd
 import streamlit as st
 import sklearn
 
-st.set_page_config(page_title="Prediksi Status Mahasiswa | Jaya Jaya Institut", page_icon="🎓", layout="wide")
-st.title("🎓 Prediksi Status Mahasiswa")
-st.caption("Prototype klasifikasi status mahasiswa — Jaya Jaya Institut")
-st.info(
-    "Isi informasi yang tersedia sampai akhir semester kedua. "
-    "Hasil model merupakan sinyal untuk verifikasi dan pendampingan, bukan keputusan otomatis."
-)
-
-BASE_DIR = Path(__file__).parent
+BASE_DIR = Path(__file__).resolve().parent
 MODEL_PATH = BASE_DIR / "artifacts" / "dropout_status_model.joblib"
 METADATA_PATH = BASE_DIR / "artifacts" / "feature_metadata.json"
+ENROLLED_SAMPLE_PATH = BASE_DIR / "enrolled_future_prediction_pool.csv"
+
+st.set_page_config(
+    page_title="Prediksi Dropout Mahasiswa | Jaya Jaya Institut",
+    page_icon="🎓",
+    layout="wide",
+)
+st.title("🎓 Prediksi Potensi Dropout Mahasiswa")
+st.caption("Jaya Jaya Institut · Prototype Machine Learning")
+st.info(
+    "Model dilatih hanya menggunakan mahasiswa dengan status akhir Graduate (0) dan Dropout (1). "
+    "Data Enrolled tidak digunakan dalam training atau evaluasi karena belum memiliki label akhir. "
+    "Prediksi adalah sinyal awal untuk verifikasi, bukan keputusan otomatis."
+)
+
 if not MODEL_PATH.exists() or not METADATA_PATH.exists():
-    st.error("Model atau metadata tidak ditemukan. Sertakan folder artifacts hasil notebook di repository deployment.")
+    st.error("Model atau metadata tidak ditemukan. Pastikan folder artifacts/ disertakan.")
     st.stop()
 
 @st.cache_resource
-def load_model(path):
+def load_model(path: str):
     return joblib.load(path)
 
 @st.cache_data
-def load_metadata(path):
+def load_metadata(path: str):
     with open(path, "r", encoding="utf-8") as file:
         return json.load(file)
 
-model = load_model(MODEL_PATH)
-meta = load_metadata(METADATA_PATH)
+model = load_model(str(MODEL_PATH))
+meta = load_metadata(str(METADATA_PATH))
 if sklearn.__version__ != meta.get("sklearn_version"):
     st.warning(
-        f"Versi scikit-learn aplikasi ({sklearn.__version__}) berbeda dari versi training "
-        f"({meta.get('sklearn_version')}). Samakan versi pada requirements.txt untuk menghindari masalah kompatibilitas."
+        f"Versi scikit-learn aplikasi ({sklearn.__version__}) berbeda dengan versi training "
+        f"({meta.get('sklearn_version')}). Gunakan requirements.txt agar konsisten."
     )
 
-COURSE_LABELS = {int(k): v for k, v in meta.get("course_labels", {}).items()}
-MARITAL_LABELS = {1: "Single", 2: "Married", 3: "Widower", 4: "Divorced", 5: "Facto union", 6: "Legally separated"}
-APPLICATION_MODE_LABELS = {
-    1: "1st phase - general contingent", 2: "Ordinance No. 612/93",
-    5: "1st phase - special contingent (Azores Island)", 7: "Holders of other higher courses",
-    10: "Ordinance No. 854-B/99", 15: "International student (bachelor)",
-    16: "1st phase - special contingent (Madeira Island)", 17: "2nd phase - general contingent",
-    18: "3rd phase - general contingent", 26: "Ordinance No. 533-A/99, item b2 (Different Plan)",
-    27: "Ordinance No. 533-A/99, item b3 (Other Institution)", 39: "Over 23 years old",
-    42: "Transfer", 43: "Change of course", 44: "Technological specialization diploma holders",
-    51: "Change of institution/course", 53: "Short cycle diploma holders",
-    57: "Change of institution/course (International)"
-}
-PREVIOUS_QUALIFICATION_LABELS = {
-    1: "Secondary education", 2: "Higher education - bachelor's degree",
-    3: "Higher education - degree", 4: "Higher education - master's",
-    5: "Higher education - doctorate", 6: "Frequency of higher education",
-    9: "12th year - not completed", 10: "11th year - not completed",
-    12: "Other - 11th year", 14: "10th year", 15: "10th year - not completed",
-    19: "Basic education 3rd cycle", 38: "Basic education 2nd cycle",
-    39: "Technological specialization course", 40: "Higher education - degree (1st cycle)",
-    42: "Professional higher technical course", 43: "Higher education - master (2nd cycle)"
-}
-NATIONALITY_LABELS = {
-    1: "Portuguese", 2: "German", 6: "Spanish", 11: "Italian", 13: "Dutch", 14: "English",
-    17: "Lithuanian", 21: "Angolan", 22: "Cape Verdean", 24: "Guinean", 25: "Mozambican",
-    26: "Santomean", 32: "Turkish", 41: "Brazilian", 62: "Romanian", 100: "Moldova",
-    101: "Mexican", 103: "Ukrainian", 105: "Russian", 108: "Cuban", 109: "Colombian"
-}
-BINARY_LABELS = {
-    "Daytime_evening_attendance": {0: "Evening", 1: "Daytime"},
-    "Displaced": {0: "No", 1: "Yes"},
-    "Educational_special_needs": {0: "No", 1: "Yes"},
-    "Debtor": {0: "No debt", 1: "Has debt"},
-    "Tuition_fees_up_to_date": {0: "Not up to date", 1: "Up to date"},
-    "Gender": {0: "Female", 1: "Male"},
-    "Scholarship_holder": {0: "Not scholarship holder", 1: "Scholarship holder"},
-    "International": {0: "Domestic", 1: "International"}
-}
-CATEGORY_LABELS = {
-    "Marital_status": MARITAL_LABELS,
-    "Application_mode": APPLICATION_MODE_LABELS,
-    "Course": COURSE_LABELS,
-    "Previous_qualification": PREVIOUS_QUALIFICATION_LABELS,
-    "Nacionality": NATIONALITY_LABELS,
-    **BINARY_LABELS
-}
+FEATURES = meta["feature_columns"]
+CAT_COLS = set(meta["categorical_columns"])
+CAT_OPTIONS = meta["categorical_options"]
+NUM_META = meta["numeric_metadata"]
+CLASS_NAMES = {int(k): v for k, v in meta["class_names"].items()}
+
 FIELD_LABELS = {
-    "Marital_status": "Status perkawinan",
-    "Application_mode": "Jalur pendaftaran",
-    "Application_order": "Urutan pilihan (0 = pertama; 9 = terakhir)",
-    "Course": "Program studi",
-    "Daytime_evening_attendance": "Jadwal kuliah",
-    "Previous_qualification": "Pendidikan sebelumnya",
-    "Previous_qualification_grade": "Nilai pendidikan sebelumnya (0–200)",
-    "Nacionality": "Kewarganegaraan",
-    "Mothers_qualification": "Kode pendidikan ibu",
-    "Fathers_qualification": "Kode pendidikan ayah",
-    "Mothers_occupation": "Kode pekerjaan ibu",
-    "Fathers_occupation": "Kode pekerjaan ayah",
-    "Admission_grade": "Nilai penerimaan (0–200)",
-    "Displaced": "Indikator displaced",
-    "Educational_special_needs": "Kebutuhan pendidikan khusus",
-    "Debtor": "Status tunggakan",
-    "Tuition_fees_up_to_date": "Pembayaran biaya kuliah tepat waktu",
-    "Gender": "Jenis kelamin",
-    "Scholarship_holder": "Status beasiswa",
+    "Marital_status": "Status perkawinan (kode sumber)",
+    "Application_mode": "Jalur pendaftaran (kode sumber)",
+    "Application_order": "Urutan pilihan program",
+    "Course": "Program studi (kode sumber)",
+    "Daytime_evening_attendance": "Jadwal perkuliahan (0=Evening, 1=Daytime)",
+    "Previous_qualification": "Kualifikasi pendidikan sebelumnya (kode sumber)",
+    "Previous_qualification_grade": "Nilai kualifikasi sebelumnya",
+    "Nacionality": "Kewarganegaraan (kode sumber)",
+    "Mothers_qualification": "Kualifikasi pendidikan ibu (kode sumber)",
+    "Fathers_qualification": "Kualifikasi pendidikan ayah (kode sumber)",
+    "Mothers_occupation": "Pekerjaan ibu (kode sumber)",
+    "Fathers_occupation": "Pekerjaan ayah (kode sumber)",
+    "Admission_grade": "Nilai penerimaan",
+    "Displaced": "Status displaced (0=No, 1=Yes)",
+    "Educational_special_needs": "Kebutuhan pendidikan khusus (0=No, 1=Yes)",
+    "Debtor": "Memiliki utang (0=No, 1=Yes)",
+    "Tuition_fees_up_to_date": "Pembayaran biaya kuliah tepat waktu (0=No, 1=Yes)",
+    "Gender": "Jenis kelamin (0=Female, 1=Male)",
+    "Scholarship_holder": "Penerima beasiswa (0=No, 1=Yes)",
     "Age_at_enrollment": "Usia saat mendaftar",
-    "International": "Mahasiswa internasional",
+    "International": "Mahasiswa internasional (0=No, 1=Yes)",
     "Curricular_units_1st_sem_credited": "Unit kurikulum diakui — semester 1",
     "Curricular_units_1st_sem_enrolled": "Unit kurikulum diambil — semester 1",
     "Curricular_units_1st_sem_evaluations": "Jumlah evaluasi — semester 1",
-    "Curricular_units_1st_sem_approved": "Unit kurikulum lulus — semester 1",
-    "Curricular_units_1st_sem_grade": "Nilai rata-rata — semester 1 (0–20)",
+    "Curricular_units_1st_sem_approved": "Unit kurikulum disetujui — semester 1",
+    "Curricular_units_1st_sem_grade": "Nilai rata-rata — semester 1",
     "Curricular_units_1st_sem_without_evaluations": "Unit tanpa evaluasi — semester 1",
     "Curricular_units_2nd_sem_credited": "Unit kurikulum diakui — semester 2",
     "Curricular_units_2nd_sem_enrolled": "Unit kurikulum diambil — semester 2",
     "Curricular_units_2nd_sem_evaluations": "Jumlah evaluasi — semester 2",
-    "Curricular_units_2nd_sem_approved": "Unit kurikulum lulus — semester 2",
-    "Curricular_units_2nd_sem_grade": "Nilai rata-rata — semester 2 (0–20)",
+    "Curricular_units_2nd_sem_approved": "Unit kurikulum disetujui — semester 2",
+    "Curricular_units_2nd_sem_grade": "Nilai rata-rata — semester 2",
     "Curricular_units_2nd_sem_without_evaluations": "Unit tanpa evaluasi — semester 2",
     "Unemployment_rate": "Tingkat pengangguran (%)",
     "Inflation_rate": "Tingkat inflasi (%)",
-    "GDP": "Indikator GDP (skala sumber)"
+    "GDP": "Indikator GDP (skala sumber)",
 }
 
 GROUPS = {
-    "Informasi Pendaftaran": ["Marital_status", "Application_mode", "Application_order", "Course", "Daytime_evening_attendance", "Previous_qualification", "Previous_qualification_grade", "Admission_grade"],
+    "Pendaftaran": ["Marital_status", "Application_mode", "Application_order", "Course", "Daytime_evening_attendance", "Previous_qualification", "Previous_qualification_grade", "Admission_grade"],
     "Demografi dan Keluarga": ["Nacionality", "Mothers_qualification", "Fathers_qualification", "Mothers_occupation", "Fathers_occupation", "Gender", "Age_at_enrollment", "International", "Displaced", "Educational_special_needs"],
     "Kondisi Finansial": ["Debtor", "Tuition_fees_up_to_date", "Scholarship_holder"],
-    "Akademik — Semester 1": ["Curricular_units_1st_sem_credited", "Curricular_units_1st_sem_enrolled", "Curricular_units_1st_sem_evaluations", "Curricular_units_1st_sem_approved", "Curricular_units_1st_sem_grade", "Curricular_units_1st_sem_without_evaluations"],
-    "Akademik — Semester 2": ["Curricular_units_2nd_sem_credited", "Curricular_units_2nd_sem_enrolled", "Curricular_units_2nd_sem_evaluations", "Curricular_units_2nd_sem_approved", "Curricular_units_2nd_sem_grade", "Curricular_units_2nd_sem_without_evaluations"],
-    "Kondisi Ekonomi Makro": ["Unemployment_rate", "Inflation_rate", "GDP"]
+    "Akademik Semester 1": ["Curricular_units_1st_sem_credited", "Curricular_units_1st_sem_enrolled", "Curricular_units_1st_sem_evaluations", "Curricular_units_1st_sem_approved", "Curricular_units_1st_sem_grade", "Curricular_units_1st_sem_without_evaluations"],
+    "Akademik Semester 2": ["Curricular_units_2nd_sem_credited", "Curricular_units_2nd_sem_enrolled", "Curricular_units_2nd_sem_evaluations", "Curricular_units_2nd_sem_approved", "Curricular_units_2nd_sem_grade", "Curricular_units_2nd_sem_without_evaluations"],
+    "Ekonomi Makro": ["Unemployment_rate", "Inflation_rate", "GDP"],
 }
 
-cat_cols = set(meta["categorical_columns"])
-feature_cols = meta["feature_columns"]
-cat_options = meta["categorical_options"]
-num_meta = meta["numeric_metadata"]
+st.markdown("### Pilih cara menggunakan prototype")
+mode = st.radio(
+    "Mode prediksi",
+    ["Prediksi satu mahasiswa", "Prediksi banyak mahasiswa (CSV)"],
+    horizontal=True,
+)
 
-st.markdown("#### Informasi Mahasiswa")
-st.caption("Isi nilai berdasarkan catatan mahasiswa. Kode kategori yang tidak memiliki label di dokumentasi tetap ditampilkan sebagai kode sumber.")
-input_values = {}
 
-with st.form("student_prediction_form"):
-    tabs = st.tabs(list(GROUPS.keys()))
-    for tab, (group_title, fields) in zip(tabs, GROUPS.items()):
-        with tab:
-            st.subheader(group_title)
-            cols = st.columns(2)
-            visible_fields = [c for c in fields if c in feature_cols]
-            for i, col in enumerate(visible_fields):
-                with cols[i % 2]:
-                    label = FIELD_LABELS.get(col, col.replace("_", " ").title())
-                    help_text = "Kode kategori mengikuti dokumentasi dataset." if col in cat_cols else "Nilai awal menggunakan median dataset; sesuaikan dengan catatan mahasiswa."
-                    if col in cat_cols:
-                        options = cat_options[col]
-                        labels = CATEGORY_LABELS.get(col, {})
-                        selected = st.selectbox(
-                            label, options=options,
-                            format_func=lambda value, labels=labels: f"{value} — {labels.get(int(value), 'source code')}" if isinstance(value, (int, float)) else str(value),
-                            help=help_text, key=f"feature_{col}"
-                        )
-                        input_values[col] = selected
-                    else:
-                        info = num_meta[col]
-                        low, high = float(info["min"]), float(info["max"])
-                        default = min(max(float(info["median"]), low), high)
-                        if info["is_integer"]:
-                            input_values[col] = st.number_input(
-                                label, min_value=int(low), max_value=int(high), value=int(round(default)),
-                                step=1, help=help_text, key=f"feature_{col}"
-                            )
-                        else:
-                            input_values[col] = st.number_input(
-                                label, min_value=low, max_value=high, value=float(default),
-                                step=0.1, format="%.3f", help=help_text, key=f"feature_{col}"
-                            )
-    submitted = st.form_submit_button("Prediksi Status Mahasiswa", type="primary", use_container_width=True)
-
-if submitted:
-    missing = [c for c in feature_cols if c not in input_values]
+def prediction_result(input_df: pd.DataFrame) -> pd.DataFrame:
+    missing = [col for col in FEATURES if col not in input_df.columns]
     if missing:
-        st.error("Input belum lengkap: " + ", ".join(missing))
-        st.stop()
-    input_df = pd.DataFrame([{c: input_values[c] for c in feature_cols}], columns=feature_cols)
-    prediction = model.predict(input_df)[0]
-    probabilities = model.predict_proba(input_df)[0]
-    probability_df = pd.DataFrame({"Status": model.classes_, "Probability": probabilities})
-    probability_df["Probabilitas (%)"] = (probability_df["Probability"] * 100).round(2)
-    probability_df = probability_df.sort_values("Probability", ascending=False)
-
-    st.divider()
-    st.subheader("Hasil Prediksi")
-    st.metric("Status prediksi", str(prediction))
-    if prediction == "Dropout":
-        st.warning("Model menemukan pola yang paling dekat dengan kelas Dropout. Verifikasi konteks mahasiswa dan tawarkan pendampingan yang relevan; jangan ambil keputusan otomatis.")
-    elif prediction == "Enrolled":
-        st.info("Model memilih kelas Enrolled. Ini adalah kategori status dalam dataset, bukan jaminan hasil studi di masa depan.")
+        raise ValueError("Kolom fitur belum lengkap: " + ", ".join(missing))
+    scored = input_df[FEATURES].copy()
+    numeric_prediction = model.predict(scored).astype(int)
+    probabilities = model.predict_proba(scored)
+    class_to_index = {int(label): idx for idx, label in enumerate(model.named_steps["model"].classes_)}
+    result = pd.DataFrame(index=input_df.index)
+    if "Record_ID" in input_df.columns:
+        result["Record_ID"] = input_df["Record_ID"].astype(str).values
     else:
-        st.success("Model memilih kelas Graduate berdasarkan pola yang dipelajari dari data historis.")
-    st.bar_chart(probability_df.set_index("Status")["Probabilitas (%)"])
-    st.dataframe(probability_df[["Status", "Probabilitas (%)"]], hide_index=True, use_container_width=True)
-    st.caption("Probabilitas adalah output model pada data historis, bukan kepastian individual.")
+        result["Record_ID"] = [f"ROW_{i+1:05d}" for i in range(len(input_df))]
+    result["Predicted_Status"] = [CLASS_NAMES[int(value)] for value in numeric_prediction]
+    result["Probability_Graduate"] = probabilities[:, class_to_index[0]]
+    result["Probability_Dropout"] = probabilities[:, class_to_index[1]]
+    result["Probability_Dropout_Percent"] = (result["Probability_Dropout"] * 100).round(2)
+    return result.reset_index(drop=True)
 
-with st.expander("Informasi Model"):
-    st.write(f"Algoritma: **{meta['best_model_name']}**")
-    st.write(f"Versi scikit-learn saat training: **{meta['sklearn_version']}**")
-    st.write(f"Jumlah fitur: **{len(feature_cols)}**")
-    st.write("Waktu penggunaan: setelah informasi semester kedua tersedia.")
+if mode == "Prediksi satu mahasiswa":
+    st.markdown("Isi informasi mahasiswa. Prediksi menggunakan fitur yang tersedia sampai akhir semester kedua.")
+    values = {}
+    with st.form("binary_prediction_form"):
+        tabs = st.tabs(list(GROUPS.keys()))
+        for tab, (group_name, columns) in zip(tabs, GROUPS.items()):
+            with tab:
+                visible = [col for col in columns if col in FEATURES]
+                ui_cols = st.columns(2)
+                for i, col in enumerate(visible):
+                    with ui_cols[i % 2]:
+                        label = FIELD_LABELS.get(col, col.replace("_", " ").title())
+                        if col in CAT_COLS:
+                            options = CAT_OPTIONS[col]
+                            values[col] = st.selectbox(label, options=options, key=f"single_{col}")
+                        else:
+                            meta_num = NUM_META[col]
+                            low, high = float(meta_num["min"]), float(meta_num["max"])
+                            default = float(meta_num["median"])
+                            if meta_num["is_integer"]:
+                                values[col] = st.number_input(
+                                    label, min_value=int(low), max_value=int(high),
+                                    value=int(round(default)), step=1, key=f"single_{col}"
+                                )
+                            else:
+                                values[col] = st.number_input(
+                                    label, min_value=low, max_value=high,
+                                    value=min(max(default, low), high), step=0.1,
+                                    format="%.3f", key=f"single_{col}"
+                                )
+        submitted = st.form_submit_button("Prediksi Status", type="primary", use_container_width=True)
+
+    if submitted:
+        try:
+            result = prediction_result(pd.DataFrame([values]))
+            prediction = result.loc[0, "Predicted_Status"]
+            p_dropout = result.loc[0, "Probability_Dropout_Percent"]
+            st.divider()
+            st.subheader("Hasil Prediksi")
+            c1, c2 = st.columns(2)
+            c1.metric("Status prediksi", prediction)
+            c2.metric("Probabilitas Dropout", f"{p_dropout:.2f}%")
+            if prediction == "Dropout":
+                st.warning("Pola input lebih dekat dengan mahasiswa berstatus Dropout pada data latih. Lakukan verifikasi dan pertimbangkan pendampingan; jangan mengambil keputusan otomatis.")
+            else:
+                st.success("Pola input lebih dekat dengan mahasiswa berstatus Graduate pada data latih. Hasil ini bukan jaminan kelulusan.")
+            st.caption("Model hanya memiliki dua kelas keluaran: 0 = Graduate dan 1 = Dropout. Enrolled bukan kelas prediksi.")
+        except Exception as exc:
+            st.error(f"Prediksi gagal: {exc}")
+
+else:
+    st.markdown("Unggah CSV yang berisi 36 kolom fitur. File `enrolled_future_prediction_pool.csv` dapat digunakan sebagai contoh data kandidat Enrolled.")
+    if ENROLLED_SAMPLE_PATH.exists():
+        st.download_button(
+            "Unduh contoh data kandidat Enrolled",
+            data=ENROLLED_SAMPLE_PATH.read_bytes(),
+            file_name="enrolled_future_prediction_pool.csv",
+            mime="text/csv",
+        )
+    uploaded = st.file_uploader("Unggah file CSV kandidat mahasiswa", type=["csv"])
+    if uploaded is not None:
+        try:
+            batch = pd.read_csv(uploaded)
+            result = prediction_result(batch)
+            st.success(f"Berhasil menghasilkan prediksi untuk {len(result):,} baris.")
+            summary = result["Predicted_Status"].value_counts().rename_axis("Predicted_Status").reset_index(name="Jumlah")
+            st.dataframe(summary, hide_index=True, use_container_width=True)
+            st.dataframe(result.head(50), hide_index=True, use_container_width=True)
+            st.download_button(
+                "Unduh hasil prediksi CSV",
+                data=result.to_csv(index=False).encode("utf-8-sig"),
+                file_name="hasil_prediksi_status_mahasiswa.csv",
+                mime="text/csv",
+                type="primary",
+            )
+            st.caption("Prediksi terhadap data Enrolled tidak dapat dievaluasi pada dataset ini karena label akhir Graduate/Dropout belum tersedia.")
+        except Exception as exc:
+            st.error(f"File tidak dapat diproses: {exc}")
+
+with st.expander("Informasi model dan batasan penggunaan"):
+    st.write(f"**Model terpilih:** {meta['best_model_name']}")
+    st.write(f"**Versi scikit-learn saat training:** {meta['sklearn_version']}")
+    st.write(f"**Data training:** {meta['training_rows']:,} mahasiswa Dropout/Graduate")
+    st.write(f"**Data Enrolled dikeluarkan dari training:** {meta['enrolled_rows_excluded_from_training']:,} mahasiswa")
+    st.write("**Target:** 1 = Dropout; 0 = Graduate")
+    st.write("**Waktu prediksi:** setelah informasi semester kedua tersedia")
+    st.write("Prediksi merupakan alat bantu penyaringan awal. Hasil perlu diverifikasi oleh pihak akademik dan tidak boleh digunakan sebagai keputusan otomatis.")
