@@ -1,4 +1,4 @@
-<img width="978" height="203" alt="image" src="https://github.com/user-attachments/assets/b18b3e48-c6a1-4d67-88b6-58ffb6c176fd" /># Proyek Akhir: Menyelesaikan Permasalahan Perusahaan Edutech
+# Proyek Akhir: Menyelesaikan Permasalahan Perusahaan Edutech
 
 ## Jaya Jaya Institut — Analisis dan Prediksi Status Mahasiswa
 
